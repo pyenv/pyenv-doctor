@@ -189,6 +189,11 @@ if [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
     "They might cause Pyenv-managed Pythons to load wrong dependent libraries."
 fi
 
+if [ "$(uname -s)" = "Darwin" ] && [[ "$("${AR:-ar}" --version 2>/dev/null)" == "GNU ar"* ]]; then
+  warn "Warning: builds will use $(type -P "${AR:-ar}") instead of the one from Apple." \
+    "They might fail to link. Unlink Homebrew's binutils or remove it from PATH."
+fi
+
 if [ "${STATUS}" != "0" ]; then
   { echo -e "\033[0;31mProblem(s) detected while checking system.\033[0m"
     echo -e "\033[0;31m\033[0m"
