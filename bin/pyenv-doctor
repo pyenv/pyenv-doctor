@@ -200,6 +200,18 @@ if command -v brew 1>/dev/null 2>&1 && [ -z "$PYTHON_BUILD_SKIP_HOMEBREW" ]; the
     warn "Warning: Pythons will be built for $(uname -m), but Homebrew in $(brew --prefix) is for another architecture." \
       "Its libraries can't be used. Put Homebrew for $(uname -m) first on PATH, or use a shell for the other architecture."
     ;;
+  "arm64 /opt/homebrew" )
+    # Builds ask pkg-config for these, and the one from Homebrew also searches /usr/local
+    for name in libb2 libzstd; do
+      libdir="$("${PKG_CONFIG:-pkg-config}" --variable=libdir "$name" 2>/dev/null || true)"
+      case "$libdir" in
+      /usr/local/Cellar/* | /usr/local/opt/* )
+        warn "Warning: builds for arm64 might use $name from x64 Homebrew, in $libdir." \
+          "They can't be linked with it. Install its package into arm64 Homebrew or uninstall it from the x64 one."
+        ;;
+      esac
+    done
+    ;;
   esac
 fi
 
