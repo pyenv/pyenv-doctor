@@ -67,6 +67,12 @@ usage() {
   exit "${1:-1}"
 }
 
+# Print a warning, each argument on its own line
+warn() {
+  WARNED=true
+  printf '\033[0;33m%s\033[0m\n' "$@" 1>&2
+}
+
 unset WITH_ALL
 unset WITH_CPYTHON
 unset WITH_JYTHON
@@ -74,6 +80,7 @@ unset WITH_PYPY
 unset WITH_STACKLESS
 PYENV_DOCTOR_ROOT="$(abs_dirname "$0")/.."
 unset VERBOSE
+unset WARNED
 
 parse_options "$@"
 
@@ -177,10 +184,9 @@ for name in $(compgen -e); do
   esac
 done
 if [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
-  { echo -e "\033[0;33mWarning: these set environment variables affect the dynamic linker:\033[0m"
-    printf '\033[0;33m  %s\033[0m\n' "${LINKER_ENVVARS[@]}"
-    echo -e "\033[0;33mThey might cause Pyenv-managed Pythons to load wrong dependent libraries.\033[0m"
-  } 1>&2
+  warn "Warning: these set environment variables affect the dynamic linker:" \
+    "${LINKER_ENVVARS[@]/#/  }" \
+    "They might cause Pyenv-managed Pythons to load wrong dependent libraries."
 fi
 
 if [ "${STATUS}" != "0" ]; then
@@ -188,8 +194,8 @@ if [ "${STATUS}" != "0" ]; then
     echo -e "\033[0;31m\033[0m"
     echo -e "\033[0;31mSee https://github.com/pyenv/pyenv/wiki/Common-build-problems for known solutions.\033[0m"
   } 1>&2
-elif [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
-  echo -e "\033[0;33mYou can build pythons, but see the warning above.\033[0m"
+elif [ -n "$WARNED" ]; then
+  echo -e "\033[0;33mThe check passed, but see the warning(s) above.\033[0m"
 else
   echo -e "\033[0;32mCongratulations! You are ready to build pythons!\033[0m"
 fi
