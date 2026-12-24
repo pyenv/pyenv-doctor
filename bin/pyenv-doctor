@@ -194,6 +194,15 @@ if [ "$(uname -s)" = "Darwin" ] && [[ "$("${AR:-ar}" --version 2>/dev/null)" == 
     "They might fail to link. Unlink Homebrew's binutils or remove it from PATH."
 fi
 
+if command -v brew 1>/dev/null 2>&1 && [ -z "$PYTHON_BUILD_SKIP_HOMEBREW" ]; then
+  case "$(uname -m) $(brew --prefix)" in
+  "arm64 /usr/local" | "x86_64 /opt/homebrew" )
+    warn "Warning: Pythons will be built for $(uname -m), but Homebrew in $(brew --prefix) is for another architecture." \
+      "Its libraries can't be used. Put Homebrew for $(uname -m) first on PATH, or use a shell for the other architecture."
+    ;;
+  esac
+fi
+
 if [ "${STATUS}" != "0" ]; then
   { echo -e "\033[0;31mProblem(s) detected while checking system.\033[0m"
     echo -e "\033[0;31m\033[0m"
