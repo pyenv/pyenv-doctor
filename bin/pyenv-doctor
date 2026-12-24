@@ -198,6 +198,12 @@ if [ "$(uname -s)" = "Darwin" ] && [[ "$("${AR:-ar}" --version 2>/dev/null)" == 
     "They might fail to link. Unlink Homebrew's binutils or remove it from PATH."
 fi
 
+# Python's configure looks for llvm-profdata and llvm-ar on PATH before it asks Xcode
+if from_homebrew llvm-profdata && [[ "$(${CC:-clang} --version 2>/dev/null)" == "Apple "* ]]; then
+  warn "Warning: builds with --enable-optimizations or --with-lto will use LLVM tools from $(dirname "$(type -P llvm-profdata)") with Apple's clang." \
+    "They might fail. Unlink Homebrew's llvm or remove it from PATH."
+fi
+
 if command -v brew 1>/dev/null 2>&1 && [ -z "$PYTHON_BUILD_SKIP_HOMEBREW" ]; then
   case "$(uname -m) $(brew --prefix)" in
   "arm64 /usr/local" | "x86_64 /opt/homebrew" )
