@@ -67,6 +67,16 @@ usage() {
   exit "${1:-1}"
 }
 
+# Print a warning, each argument on its own line
+warn() {
+  WARNED=true
+  printf '\033[0;33m%s\033[0m\n' "$@" 1>&2
+}
+
+from_homebrew() {
+  command -v brew 1>/dev/null 2>&1 && [[ "$(type -P "$1")" == "$(brew --prefix)"/* ]]
+}
+
 unset WITH_ALL
 unset WITH_CPYTHON
 unset WITH_JYTHON
@@ -74,6 +84,7 @@ unset WITH_PYPY
 unset WITH_STACKLESS
 PYENV_DOCTOR_ROOT="$(abs_dirname "$0")/.."
 unset VERBOSE
+unset WARNED
 
 parse_options "$@"
 
@@ -177,10 +188,48 @@ for name in $(compgen -e); do
   esac
 done
 if [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
-  { echo -e "\033[0;33mWarning: these set environment variables affect the dynamic linker:\033[0m"
-    printf '\033[0;33m  %s\033[0m\n' "${LINKER_ENVVARS[@]}"
-    echo -e "\033[0;33mThey might cause Pyenv-managed Pythons to load wrong dependent libraries.\033[0m"
-  } 1>&2
+  warn "Warning: these set environment variables affect the dynamic linker:" \
+    "${LINKER_ENVVARS[@]/#/  }" \
+    "They might cause Pyenv-managed Pythons to load wrong dependent libraries."
+fi
+
+if [ "$(uname -s)" = "Darwin" ] && [[ "$("${AR:-ar}" --version 2>/dev/null)" == "GNU ar"* ]]; then
+  warn "Warning: builds will use $(type -P "${AR:-ar}") instead of the one from Apple." \
+    "They might fail to link. Unlink Homebrew's binutils or remove it from PATH."
+fi
+
+# Python's configure looks for llvm-profdata and llvm-ar on PATH before it asks Xcode
+if from_homebrew llvm-profdata && [[ "$(${CC:-clang} --version 2>/dev/null)" == "Apple "* ]]; then
+  warn "Warning: builds with --enable-optimizations or --with-lto will use LLVM tools from $(dirname "$(type -P llvm-profdata)") with Apple's clang." \
+    "They might fail. Unlink Homebrew's llvm or remove it from PATH."
+fi
+
+if command -v brew 1>/dev/null 2>&1 && [ -z "$PYTHON_BUILD_SKIP_HOMEBREW" ]; then
+  case "$(uname -m) $(brew --prefix)" in
+  "arm64 /usr/local" | "x86_64 /opt/homebrew" )
+    warn "Warning: Pythons will be built for $(uname -m), but Homebrew in $(brew --prefix) is for another architecture." \
+      "Its libraries can't be used. Put Homebrew for $(uname -m) first on PATH, or use a shell for the other architecture."
+    ;;
+  "arm64 /opt/homebrew" )
+    # Builds ask pkg-config for these, and the one from Homebrew also searches /usr/local
+    for name in libb2 libzstd; do
+      libdir="$("${PKG_CONFIG:-pkg-config}" --variable=libdir "$name" 2>/dev/null || true)"
+      case "$libdir" in
+      /usr/local/Cellar/* | /usr/local/opt/* )
+        warn "Warning: builds for arm64 might use $name from x64 Homebrew, in $libdir." \
+          "They can't be linked with it. Install its package into arm64 Homebrew or uninstall it from the x64 one."
+        ;;
+      esac
+    done
+    ;;
+  esac
+fi
+
+# On Linux, python-build doesn't use libraries from Homebrew unless Pyenv itself is installed with it
+if [ "$(uname -s)" = "Linux" ] && [ -z "$PYTHON_BUILD_USE_HOMEBREW" ] && from_homebrew "${PKG_CONFIG:-pkg-config}" \
+  && ! from_homebrew python-build && ! from_homebrew "${CC:-cc}"; then
+  warn "Warning: $(type -P "${PKG_CONFIG:-pkg-config}") makes builds use libraries from Homebrew instead of the system ones." \
+    "Pythons might fail to load them. Unlink pkg-config or remove Homebrew from PATH."
 fi
 
 if [ "${STATUS}" != "0" ]; then
@@ -188,8 +237,8 @@ if [ "${STATUS}" != "0" ]; then
     echo -e "\033[0;31m\033[0m"
     echo -e "\033[0;31mSee https://github.com/pyenv/pyenv/wiki/Common-build-problems for known solutions.\033[0m"
   } 1>&2
-elif [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
-  echo -e "\033[0;33mYou can build pythons, but see the warning above.\033[0m"
+elif [ -n "$WARNED" ]; then
+  echo -e "\033[0;33mThe check passed, but see the warning(s) above.\033[0m"
 else
   echo -e "\033[0;32mCongratulations! You are ready to build pythons!\033[0m"
 fi
