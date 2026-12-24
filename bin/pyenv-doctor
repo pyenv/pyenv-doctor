@@ -73,6 +73,10 @@ warn() {
   printf '\033[0;33m%s\033[0m\n' "$@" 1>&2
 }
 
+from_homebrew() {
+  command -v brew 1>/dev/null 2>&1 && [[ "$(type -P "$1")" == "$(brew --prefix)"/* ]]
+}
+
 unset WITH_ALL
 unset WITH_CPYTHON
 unset WITH_JYTHON
@@ -213,6 +217,13 @@ if command -v brew 1>/dev/null 2>&1 && [ -z "$PYTHON_BUILD_SKIP_HOMEBREW" ]; the
     done
     ;;
   esac
+fi
+
+# On Linux, python-build doesn't use libraries from Homebrew unless Pyenv itself is installed with it
+if [ "$(uname -s)" = "Linux" ] && [ -z "$PYTHON_BUILD_USE_HOMEBREW" ] && from_homebrew "${PKG_CONFIG:-pkg-config}" \
+  && ! from_homebrew python-build && ! from_homebrew "${CC:-cc}"; then
+  warn "Warning: $(type -P "${PKG_CONFIG:-pkg-config}") makes builds use libraries from Homebrew instead of the system ones." \
+    "Pythons might fail to load them. Unlink pkg-config or remove Homebrew from PATH."
 fi
 
 if [ "${STATUS}" != "0" ]; then
