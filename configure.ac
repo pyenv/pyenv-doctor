@@ -76,6 +76,33 @@ if ( test -n "$WITH_CPYTHON" || test -n "$WITH_PYPY" || test -n "$WITH_STACKLESS
   if test "$HAVE_SQLITE3_H" = "no"; then
     AC_MSG_ERROR([SQLite3 development header is not installed.])
   fi
+
+  ## libffi
+  ## can be in directories that only pkg-config knows; macOS SDK has the header in ffi/
+  SAVED_CPPFLAGS="$CPPFLAGS"
+  SAVED_LDFLAGS="$LDFLAGS"
+  CPPFLAGS="$CPPFLAGS `pkg-config --cflags-only-I libffi 2>/dev/null`"
+  LDFLAGS="$LDFLAGS `pkg-config --libs-only-L libffi 2>/dev/null`"
+  AC_CHECK_LIB(ffi, ffi_call, [HAVE_LIBFFI=yes], [HAVE_LIBFFI=no])
+  if test "$HAVE_LIBFFI" = "no"; then
+    AC_MSG_ERROR([libffi is not installed.])
+  fi
+  AC_CHECK_HEADERS([ffi.h ffi/ffi.h], [HAVE_FFI_H=yes; break], [HAVE_FFI_H=no])
+  if test "$HAVE_FFI_H" = "no"; then
+    AC_MSG_ERROR([libffi development header is not installed.])
+  fi
+  CPPFLAGS="$SAVED_CPPFLAGS"
+  LDFLAGS="$SAVED_LDFLAGS"
+
+  ## xz
+  AC_CHECK_LIB(lzma, lzma_easy_encoder, [HAVE_LIBLZMA=yes], [HAVE_LIBLZMA=no])
+  if test "$HAVE_LIBLZMA" = "no"; then
+    AC_MSG_ERROR([xz (liblzma) is not installed.])
+  fi
+  AC_CHECK_HEADERS(lzma.h, [HAVE_LZMA_H=yes], [HAVE_LZMA_H=no])
+  if test "$HAVE_LZMA_H" = "no"; then
+    AC_MSG_ERROR([xz (liblzma) development header is not installed.])
+  fi
 fi
 
 AC_CONFIG_FILES([Makefile])
