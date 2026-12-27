@@ -168,6 +168,12 @@ esac
 STATUS=0
 python-build $VERBOSE "${DEFINITION}" "${PREFIX}" || STATUS="$?"
 
+unset WARNED
+if [[ $WITH_CPYTHON || $WITH_STACKLESS || $WITH_ALL ]] && ! command -v patch >/dev/null; then
+  echo -e "\033[0;33mWarning: install 'patch' to build Python versions that require patches.\033[0m" 1>&2
+  WARNED=true
+fi
+
 LINKER_ENVVARS=()
 for name in $(compgen -e); do
   case "$name" in
@@ -181,6 +187,7 @@ if [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
     printf '\033[0;33m  %s\033[0m\n' "${LINKER_ENVVARS[@]}"
     echo -e "\033[0;33mThey might cause Pyenv-managed Pythons to load wrong dependent libraries.\033[0m"
   } 1>&2
+  WARNED=true
 fi
 
 if [ "${STATUS}" != "0" ]; then
@@ -188,8 +195,8 @@ if [ "${STATUS}" != "0" ]; then
     echo -e "\033[0;31m\033[0m"
     echo -e "\033[0;31mSee https://github.com/pyenv/pyenv/wiki/Common-build-problems for known solutions.\033[0m"
   } 1>&2
-elif [ "${#LINKER_ENVVARS[*]}" -gt 0 ]; then
-  echo -e "\033[0;33mYou can build pythons, but see the warning above.\033[0m"
+elif [ -n "$WARNED" ]; then
+  echo -e "\033[0;33mThe build check passed with warnings.\033[0m"
 else
   echo -e "\033[0;32mCongratulations! You are ready to build pythons!\033[0m"
 fi
