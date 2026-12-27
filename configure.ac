@@ -93,6 +93,16 @@ if ( test -n "$WITH_CPYTHON" || test -n "$WITH_PYPY" || test -n "$WITH_STACKLESS
   fi
   CPPFLAGS="$SAVED_CPPFLAGS"
   LDFLAGS="$SAVED_LDFLAGS"
+
+  ## xz
+  AC_CHECK_LIB(lzma, lzma_easy_encoder, [HAVE_LIBLZMA=yes], [HAVE_LIBLZMA=no])
+  if test "$HAVE_LIBLZMA" = "no"; then
+    AC_MSG_ERROR([xz (liblzma) is not installed.])
+  fi
+  AC_CHECK_HEADERS(lzma.h, [HAVE_LZMA_H=yes], [HAVE_LZMA_H=no])
+  if test "$HAVE_LZMA_H" = "no"; then
+    AC_MSG_ERROR([xz (liblzma) development header is not installed.])
+  fi
 fi
 
 AC_CONFIG_FILES([Makefile])
